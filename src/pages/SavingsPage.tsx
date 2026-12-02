@@ -10,7 +10,7 @@ import {
 import type { Transaction } from '../domain/transaction'
 import { useAsyncAction } from '../hooks/useAsyncAction'
 import { currentMonth } from '../lib/dates'
-import { deleteSavingsMovement } from '../lib/db'
+import { deleteSavingsMovement } from '../lib/ledgerStore'
 import { formatMoney, formatPrivateMoney, fromCents, toCents } from '../lib/money'
 import { EmptyState } from '../ui/display'
 import { confirmAction, showMessage } from '../ui/feedback'

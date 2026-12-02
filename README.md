@@ -1,8 +1,128 @@
 # 记账本
 
-一个面向个人使用的纯本地离线记账本。可以部署为 PWA，在 iPhone Safari 中添加到主屏幕，也可以构建为 Android APK。
+一个面向个人使用的记账本。Web/PWA 提供本机版和登录后跨设备使用的云端版。Android APK 使用本机版。下面的原有功能和静态部署说明适用于本机版。
 
-这个项目不需要后端服务，不上传账单数据。部署平台只负责提供网页入口，账单数据保存在当前设备浏览器的本地数据库中。
+## 云端版实施与验收
+
+### 1. 在本机启动数据库和 API
+
+需要 Node.js 24、npm 和正在运行的 Docker。以下命令在仓库根目录执行。
+
+```powershell
+npm ci
+npm --prefix server ci
+Copy-Item server/.env.example server/.env
+docker compose -f compose.dev.yaml up -d --wait
+npm --prefix server run db:deploy
+npm --prefix server run build
+npm --prefix server start
+```
+
+`docker compose` 启动开发用 PostgreSQL，绑定本机 `5433`。`db:deploy` 按顺序执行仓库内的 SQL 迁移。开发新表时先调整 `server/prisma/schema.prisma`，再用 `npm --prefix server run db:migrate -- --name <变更名>` 生成和应用迁移。生产发布使用已提交的迁移文件。 [Prisma 7 开发与生产迁移](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/development-and-production)
+
+云端版注册需要验证邮箱。用户名用 3–80 个英文字母、数字或 `_.-`，以字母或数字开头，大小写视为相同。密码至少 6 个字符，字符可自由组合。验证并注册成功后会自动登录。已有账号继续使用用户名登录。登录后可以在「设置 → 修改密码」输入当前密码并保存新密码。当前设备继续登录，其他设备需要重新登录。
+
+要接收真实验证码，在 `server/.env` 中配置下面两个字段并重启 API。测试发件地址 `onboarding@resend.dev` 只能发给你的 Resend 账号邮箱。要向其他用户发送，使用 Resend 已验证域名下的发件地址。 [Resend 测试域名说明](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain) · [发件域名验证](https://resend.com/docs/dashboard/domains/introduction)
+
+```dotenv
+RESEND_API_KEY=替换为你的发信密钥
+RESEND_FROM_EMAIL=onboarding@resend.dev
+```
+
+打开云端版，点击「注册账号」，填写邮箱并点击「发送验证码」。收到邮件后，输入六位验证码、用户名和密码，再点击「注册并登录」。验证码 10 分钟内有效，同一邮箱最早 60 秒后可重发。也可以另开终端创建管理员管理的账号。
+
+登录后，在「设置 → 注销账号」输入当前密码并确认，可以永久删除当前账号、云端账本及所有登录会话。
+
+```powershell
+$env:ACCOUNT_PASSWORD = Read-Host '输入测试账号密码' -MaskInput
+try { npm --prefix server run user:create -- learner }
+finally { Remove-Item Env:ACCOUNT_PASSWORD }
+```
+
+浏览器打开 `http://localhost:3000/api/v1/health`，看到 `{"status":"ok"}` 表示 API 和数据库都可用。在 `http://localhost:3000/api/docs` 可以先调用 `POST /api/v1/auth/register/code` 请求验证码，再调用 `POST /api/v1/auth/register` 创建账号。已有账号可以用 `POST /api/v1/auth/login` 登录。Swagger 和 API 位于同一来源，浏览器会携带会话 Cookie。 [NestJS OpenAPI](https://docs.nestjs.com/openapi/introduction)
+
+### 2. 顺着一笔账单读代码
+
+| 环节 | 入口 | 观察什么 |
+| --- | --- | --- |
+| 表单和请求 | `src/pages/EntryPage.tsx`、`src/lib/ledgerStore.ts`、`src/lib/api.ts` | 账单 UUID 在前端生成，`25.50` 元转换成 `2505` 分后提交。请求失败可重试，同一 ID 和内容只写入一次。 |
+| 会话和输入 | `server/src/auth/auth.module.ts`、`server/src/transactions/transactions.module.ts` | Guard 从 Cookie 查到用户，Controller 接收请求，Service 校验日期和金额。查询用账号 ID 和账单 ID 定位记录。 |
+| 数据库 | `server/prisma/schema.prisma`、`server/prisma/migrations/` | 观察主键、外键、查询索引和金额约束。业务金额在 PostgreSQL 里按整数分保存。 |
+| 页面刷新 | `src/context/AppDataContext.tsx`、`server/src/ledger/ledger.service.ts` | 后端确认保存后，页面重新读取账本快照。现有统计与搜索在快照上计算，Swagger 也提供独立的分页查询接口。 |
+
+### 3. 前后端联调
+
+在第二个终端运行 `npm run dev:cloud`，打开 `http://localhost:5173`。Vite 会把相对路径 `/api` 转发给 `127.0.0.1:3000`。浏览器从同一个来源收取页面和 API。修改开发地址时，在 `server/.env` 中更新 `PUBLIC_ORIGIN`，然后重启 API。服务端在写入时校验来源，并按当前会话中的账号隔离数据。 [Vite 开发代理](https://vite.dev/config/server-options.html#server-proxy)
+
+登录后新建一笔账单，在开发者工具的「网络」面板检查 `POST /transactions` 和随后发出的 `GET /ledger`。刷新页面，再用隐身窗口登录同一账号核对账单。下面两个命令分别验证前端和本地 HTTP API。API 测试会启动独立的本机 API，模拟 Resend 发信，并创建和清理临时账号，无需配置真实邮件密钥。
+
+```powershell
+npm test -- --maxWorkers=2 --minWorkers=1
+npm --prefix server run test:smoke
+```
+
+### 4. 用测试账本练习迁移
+
+- 同一浏览器、同一网址上安装过本机版时，在云端版设置中选「从当前浏览器迁移账本」，预览内容后确认。
+- 更换网址或设备时，在更新后的本机版设置中选「导出完整账本 JSON」。在云端版登录后选择该文件，核对预览并确认迁移。完整导入要求云端账本为空。
+- 现有 JSON 或 Excel 备份仍可导入账单、储蓄和初始余额。完整账本 JSON 还包含总预算、分类预算、模板及提醒处理状态。旧地址仍能访问时，可以先在该地址更新本机版，以便导出这些数据。
+- 导入后核对月度收支、日常支出与总支出的差额、预算已用、储蓄和可支配余额。PWA 会缓存应用资源，云端账本的读取和写入需要联网。
+
+### 5. 在 Linux 主机部署和备份
+
+准备一台装有 Docker Compose 的 Linux 主机，把正式域名指向主机并开放 `80` 和 `443`。在主机的代码目录复制配置并填写域名、两个不同的数据库密码和账本业务时区。连接串使用 URL 安全密码，例如分别运行两次 `openssl rand -hex 32`。
+
+```bash
+cp deploy/.env.example deploy/.env
+chmod 600 deploy/.env
+# 编辑 deploy/.env 后启动
+docker compose --env-file deploy/.env -f compose.prod.yaml up -d --build --wait
+docker compose --env-file deploy/.env -f compose.prod.yaml ps -a
+```
+
+启动顺序是数据库、一次性迁移、API、Caddy。API 使用独立的数据库读写账号，PostgreSQL 留在内部网络。Caddy 提供 HTTPS、前端静态文件和 `/api` 转发。前端通过 `npm run build:cloud` 构建并打进 Caddy 镜像。 [Compose 启动顺序](https://docs.docker.com/compose/how-tos/startup-order/) · [Caddy 的 SPA 与 API 配置](https://caddyserver.com/docs/caddyfile/patterns)
+
+要开放网站邮箱注册，在实际部署环境文件（如 `deploy/.env` 或花生壳的 `deploy/.env.hsk`）中配置 `RESEND_API_KEY` 和 `RESEND_FROM_EMAIL`，再重新构建并启动。需要从服务器终端创建账号时，可使用以下命令。示例用户名为 `owner`。
+
+```bash
+read -rsp '账号密码: ' ACCOUNT_PASSWORD
+echo
+export ACCOUNT_PASSWORD
+docker compose --env-file deploy/.env -f compose.prod.yaml exec -T -e ACCOUNT_PASSWORD api \
+  node dist/server/src/create-user.js owner
+unset ACCOUNT_PASSWORD
+```
+
+在手机和电脑上分别访问正式域名。先用样例账单完成登录、记账、编辑、跨设备查看、刷新详情页和登出。确认 `/api/v1/health` 返回 `ok`，重启 API 后数据仍在，再迁入实际账本。
+
+使用 `bash deploy/backup.sh /path/to/backups` 创建数据库备份，配置主机定时任务并把副本复制到独立的存储位置。首次上线前将一个备份恢复到空的演练数据库并对照账单。下面的命令创建名为 `accounting_book_restore_test` 的演练库。
+
+```bash
+docker compose --env-file deploy/.env -f compose.prod.yaml exec -T db \
+  createdb -U accounting_book accounting_book_restore_test
+docker compose --env-file deploy/.env -f compose.prod.yaml exec -T db \
+  pg_restore -U accounting_book --no-owner --no-privileges --exit-on-error \
+  -d accounting_book_restore_test < /path/to/verified.dump
+docker compose --env-file deploy/.env -f compose.prod.yaml exec -T db \
+  psql -U accounting_book -d accounting_book_restore_test -c 'SELECT count(*) FROM "Transaction";'
+```
+
+发布更新时先备份，再重新执行 `up -d --build --wait`，检查迁移和 API，最后检查页面功能。生产环境关闭 Swagger 页面。 [PostgreSQL 备份与恢复](https://www.postgresql.org/docs/current/backup.html)
+
+### 6. 用花生壳将本机服务发布到公网
+
+花生壳做公网 HTTPS 映射，Caddy 在本机 `127.0.0.1:8080` 接收 HTTP，API 和 PostgreSQL 继续运行在 Docker 的内部网络。如果使用其他本机端口，在部署环境文件里设置 `HSK_LOCAL_PORT` 并在花生壳里填写同一个端口。 Docker 和花生壳客户端所在设备需要保持联网。 [贝锐 HTTPS 映射教程](https://service.oray.com/question/8156.html)
+
+1. 准备 `deploy/.env.hsk`，字段参考 `deploy/.env.example`。`APP_DOMAIN` 填花生壳给出的域名，只填主机名。API 会用该域名验证浏览器的写入请求。
+2. 用下方命令启动或更新服务。在当前部署上更新时使用原来的 Compose 项目名和数据库环境文件，从而复用原来的数据库卷。
+3. 在同一台设备的花生壳客户端设置 **HTTPS** 映射，内网主机填 `127.0.0.1`，端口填 `8080`。浏览器用花生壳生成的 HTTPS 地址访问首页和 `/api/v1/health`。
+4. 用手机蜂窝网络打开网站，登录后新建一笔测试账单。用电脑登录同一账号核对，确认后删除测试账单。
+
+```powershell
+docker compose --env-file deploy/.env.hsk -p accounting-book-hsk -f compose.prod.yaml -f compose.hsk.yaml up -d --build --wait
+```
+
+执行数据库备份时，将 `ACCOUNTING_ENV_FILE` 设为 `deploy/.env.hsk`，将 `COMPOSE_PROJECT_NAME` 设为 `accounting-book-hsk`，再按照上一节运行备份脚本。
 
 ## 功能
 

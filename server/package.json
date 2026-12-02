@@ -1,0 +1,39 @@
+{
+  "name": "accounting-book-server",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "npm run build && npm start",
+    "build": "prisma generate && tsc -p tsconfig.json",
+    "start": "node dist/server/src/main.js",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "user:create": "node dist/server/src/create-user.js",
+    "test:smoke": "node scripts/smoke.cjs"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.1.0",
+    "@nestjs/core": "^11.1.0",
+    "@nestjs/platform-express": "^11.1.0",
+    "@nestjs/swagger": "^11.2.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "accounting-book": "file:..",
+    "dotenv": "^17.2.0",
+    "pg": "^8.16.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "prisma": "7.10.1",
+    "typescript": "~5.9.0"
+  },
+  "overrides": {
+    "@prisma/config": { "effect": "3.22.5" }
+  }
+}

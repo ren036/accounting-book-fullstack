@@ -1,0 +1,86 @@
+name: accounting-book
+
+x-api-environment: &api-environment
+  PUBLIC_ORIGIN: https://${APP_DOMAIN:?Set APP_DOMAIN}
+  TZ: ${APP_TIME_ZONE:-Asia/Shanghai}
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: accounting_book
+      POSTGRES_USER: accounting_book
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./deploy/init-app-user.sh:/docker-entrypoint-initdb.d/01-app-user.sh:ro
+    networks: [database]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U accounting_book -d accounting_book']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  migrate:
+    build:
+      context: .
+      target: migration
+    environment:
+      <<: *api-environment
+      DATABASE_URL: postgresql://accounting_book:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/accounting_book
+    networks: [database]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    environment:
+      <<: *api-environment
+      DATABASE_URL: postgresql://accounting_app:${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD}@db:5432/accounting_book
+      HOST: 0.0.0.0
+      PORT: 3000
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}
+    networks: [application, database]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/v1/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+
+  web:
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    environment:
+      APP_SITE_ADDRESS: ${APP_DOMAIN:?Set APP_DOMAIN}
+    ports:
+      - '${APP_BIND_IP:-0.0.0.0}:80:80'
+      - '${APP_BIND_IP:-0.0.0.0}:443:443'
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [application]
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  application:
+  database:
+    internal: true
+
+volumes:
+  postgres:
+  caddy-data:
+  caddy-config:

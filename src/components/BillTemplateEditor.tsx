@@ -6,7 +6,7 @@ import { reminderFrequencyLabels, type BillTemplate, type ReminderFrequency } fr
 import type { TransactionType } from '../domain/transaction'
 import { useAsyncAction } from '../hooks/useAsyncAction'
 import { todayInputValue } from '../lib/dates'
-import { saveBillTemplate } from '../lib/db'
+import { saveBillTemplate } from '../lib/ledgerStore'
 import { showMessage } from '../ui/feedback'
 
 type BillTemplateEditorProps = {

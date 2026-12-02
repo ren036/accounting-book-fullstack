@@ -4,6 +4,9 @@ import { VitePWA } from 'vite-plugin-pwa'
 import packageJson from './package.json'
 
 export default defineConfig(({ mode }) => ({
+  server: {
+    proxy: { '/api': 'http://127.0.0.1:3000' }
+  },
   build: {
     outDir: mode === 'android' ? 'dist-android' : 'dist'
   },
@@ -22,10 +25,11 @@ export default defineConfig(({ mode }) => ({
       disable: mode === 'android',
       registerType: 'prompt',
       includeAssets: ['icon.svg'],
+      workbox: { navigateFallbackDenylist: [/^\/api(?:\/|$)/] },
       manifest: {
         name: '记账本',
         short_name: '记账本',
-        description: '个人离线记账本',
+        description: mode === 'cloud' ? '个人云端记账本' : '个人离线记账本',
         theme_color: '#111827',
         background_color: '#f5f6f8',
         display: 'standalone',

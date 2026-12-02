@@ -4,7 +4,7 @@ import type { LedgerMutation } from '../../context/AppDataContext'
 import type { SavingsBucket, SavingsMovement, SavingsMovementType } from '../../domain/savings'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { combineDateWithTime, isSupportedOccurredAt, todayInputValue } from '../../lib/dates'
-import { saveSavingsMovement } from '../../lib/db'
+import { saveSavingsMovement } from '../../lib/ledgerStore'
 import { parsePositiveMoney } from '../../lib/money'
 import { showMessage } from '../../ui/feedback'
 

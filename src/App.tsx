@@ -4,11 +4,13 @@ import { Alert, Box, Button, Center, Flex, Group, Loader, Text } from '@mantine/
 import { BottomNav, type PageKey } from './components/BottomNav'
 import { PwaUpdatePrompt } from './components/PwaUpdatePrompt'
 import { AppDataProvider, useAppData } from './context/AppDataContext'
+import { CloudSession } from './context/CloudSession'
 import { PageStateProvider, usePageMemory } from './context/PageStateContext'
 import { useAsyncAction } from './hooks/useAsyncAction'
 import { useKeyboardViewportFrame } from './hooks/useKeyboardViewportFrame'
 import { useLedgerNavigation } from './hooks/useLedgerNavigation'
 import { currentMonth } from './lib/dates'
+import { cloudMode } from './lib/storageMode'
 import { DashboardRoute } from './routes/DashboardRoute'
 import { FundsRoute } from './routes/FundsRoute'
 import { budgetPath } from './routes/ledgerPaths'
@@ -19,20 +21,23 @@ import { EditTransactionRoute, EntryRoute, TransactionDetailRoute } from './rout
 
 export function App() {
   const viewport = useKeyboardViewportFrame()
-  return <PageStateProvider>
+  const ledger = <PageStateProvider>
     <AppDataProvider><AppFrame {...viewport} /></AppDataProvider>
   </PageStateProvider>
+  return <>
+    <PwaUpdatePrompt />
+    {cloudMode ? <CloudSession>{ledger}</CloudSession> : ledger}
+  </>
 }
 
 function AppFrame({ isKeyboardOpen, viewportHeight, offsetTop }: { isKeyboardOpen: boolean; viewportHeight: number; offsetTop: number }) {
   const { initialLoading, startupError, retryStartup } = useAppData()
   return <BrowserRouter>
     <Flex component="main" direction="column" h={viewportHeight > 0 ? viewportHeight : '100dvh'} mih={0} bg="var(--book-bg)" c="var(--book-text)" style={{ position: 'fixed', top: offsetTop, right: 0, left: 0, overflow: 'hidden' }}>
-      <PwaUpdatePrompt />
       {initialLoading ? <OpeningPage /> : startupError ? (
         <Center h="100%" p="lg">
           <Box ta="center" role="alert">
-            <Text fw={700}>无法读取本机账本</Text>
+            <Text fw={700}>{cloudMode ? '无法读取云端账本' : '无法读取本机账本'}</Text>
             <Text my="sm" size="sm" c="dimmed">{startupError}</Text>
             <Button onClick={() => void retryStartup()}>重新读取</Button>
           </Box>

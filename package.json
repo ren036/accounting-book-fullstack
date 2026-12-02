@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:cloud": "vite --mode cloud --strictPort",
     "build": "tsc && vite build",
+    "build:cloud": "tsc && vite build --mode cloud",
     "build:android": "tsc && vite build --mode android",
     "android:sync": "npm run build:android && cap sync android",
     "test": "vitest run",
@@ -24,7 +26,7 @@
     "recharts": "^3.10.1",
     "use-dynamic-viewport": "^0.1.0",
     "vite-plugin-pwa": "^0.21.0",
-    "xlsx": "^0.18.5"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",

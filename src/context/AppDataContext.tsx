@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { calibrateDisposableBalance, ensureGeneralSavingsBucket, loadLedgerSnapshot, setPreference, type LedgerSnapshot } from '../lib/db'
+import { setPreference, type LedgerSnapshot } from '../lib/db'
+import { calibrateDisposableBalance, ensureGeneralSavingsBucket, loadLedgerSnapshot } from '../lib/ledgerStore'
+import { cloudMode } from '../lib/storageMode'
 
 export type LedgerMutation = (write: () => Promise<void>, onCommitted?: () => void) => Promise<void>
 
@@ -40,7 +42,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       }
     } catch (error) {
       if (version !== readVersion.current) return
-      const message = error instanceof Error ? error.message : '无法读取本机数据'
+      const message = error instanceof Error ? error.message : cloudMode ? '无法读取云端数据' : '无法读取本机数据'
       if (startup) setStartupError(message)
       else setRefreshError(message)
     }
@@ -55,7 +57,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       await ensureGeneralSavingsBucket()
       await readLedger(true)
     } catch (error) {
-      setStartupError(error instanceof Error ? error.message : '无法读取本机数据')
+      setStartupError(error instanceof Error ? error.message : cloudMode ? '无法读取云端数据' : '无法读取本机数据')
     } finally {
       starting.current = false
       setInitialLoading(false)

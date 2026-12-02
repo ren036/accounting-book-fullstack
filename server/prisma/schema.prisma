@@ -1,0 +1,153 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String @id @default(uuid()) @db.Uuid
+  username     String @unique @db.VarChar(80)
+  email        String? @unique @db.VarChar(254)
+  passwordHash String
+  createdAt    DateTime @default(now())
+  revision     Int @default(0)
+  openingCents BigInt @default(0)
+  lastExportAt String? @db.VarChar(19)
+  lastExportRevision Int @default(0)
+  sessions     Session[]
+  transactions Transaction[]
+  budgets Budget[]
+  categoryBudgets CategoryBudget[]
+  savingsBuckets SavingsBucket[]
+  billTemplates BillTemplate[]
+}
+
+model Session {
+  tokenHash String   @id @db.Char(64)
+  userId    String   @db.Uuid
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model RegistrationCode {
+  email       String   @id @db.VarChar(254)
+  challengeId String   @db.Uuid
+  codeHash    String   @db.Char(64)
+  sentAt      DateTime
+  expiresAt   DateTime
+  attempts    Int      @default(0)
+
+  @@index([expiresAt])
+}
+
+enum TransactionType {
+  income
+  expense
+}
+
+model Transaction {
+  userId          String          @db.Uuid
+  id              String          @db.VarChar(200)
+  type            TransactionType
+  amountCents     BigInt
+  category        String          @db.VarChar(200)
+  note            String          @db.VarChar(4000)
+  occurredAt      String          @db.VarChar(19)
+  includeInBudget Boolean
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, id])
+  @@index([userId, occurredAt, id])
+}
+
+model Budget {
+  userId      String @db.Uuid
+  month       String @db.Char(7)
+  amountCents BigInt
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, month])
+}
+
+model CategoryBudget {
+  userId      String @db.Uuid
+  month       String @db.Char(7)
+  category    String @db.VarChar(200)
+  amountCents BigInt
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, month, category])
+}
+
+enum SavingsKind {
+  general
+  goal
+}
+
+enum SavingsStatus {
+  active
+  used
+  cancelled
+}
+
+model SavingsBucket {
+  userId      String @db.Uuid
+  id          String @db.VarChar(200)
+  kind        SavingsKind
+  name        String @db.VarChar(200)
+  targetCents BigInt?
+  targetDate  String? @db.Char(10)
+  createdAt   String @db.VarChar(19)
+  status      SavingsStatus
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movements   SavingsMovement[]
+
+  @@id([userId, id])
+}
+
+enum SavingsMovementType {
+  deposit
+  withdrawal
+}
+
+model SavingsMovement {
+  userId      String @db.Uuid
+  id          String @db.VarChar(200)
+  bucketId    String @db.VarChar(200)
+  type        SavingsMovementType
+  amountCents BigInt
+  occurredAt  String @db.VarChar(19)
+  note        String @db.VarChar(4000)
+  bucket      SavingsBucket @relation(fields: [userId, bucketId], references: [userId, id], onDelete: Cascade)
+
+  @@id([userId, id])
+  @@index([userId, bucketId, occurredAt, id])
+}
+
+enum ReminderFrequency {
+  weekly
+  monthly
+  yearly
+}
+
+model BillTemplate {
+  userId          String @db.Uuid
+  id              String @db.VarChar(200)
+  name            String @db.VarChar(40)
+  type            TransactionType
+  amountCents     BigInt
+  category        String @db.VarChar(200)
+  note            String @db.VarChar(4000)
+  includeInBudget Boolean
+  frequency       ReminderFrequency?
+  startDate       String? @db.Char(10)
+  paused          Boolean @default(false)
+  lastHandledDate String? @db.Char(10)
+  user            User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, id])
+}

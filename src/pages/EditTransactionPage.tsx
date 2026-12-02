@@ -1,7 +1,7 @@
 import { TransactionEditorPage } from './TransactionEditorPage'
 import type { EditableTransactionFields, Transaction } from '../domain/transaction'
 import { updateTransaction } from '../domain/transaction'
-import { saveTransaction } from '../lib/db'
+import { editTransaction } from '../lib/ledgerStore'
 import { showMessage } from '../ui/feedback'
 import { useAppData } from '../context/AppDataContext'
 
@@ -15,7 +15,7 @@ type EditTransactionPageProps = {
 export function EditTransactionPage({ transaction, viewportHeight, onCancel, onSaved }: EditTransactionPageProps) {
   const { mutateLedger } = useAppData()
   async function handleSubmit(fields: EditableTransactionFields) {
-    await mutateLedger(() => saveTransaction(updateTransaction(transaction, fields)), () => showMessage('修改成功'))
+    await mutateLedger(() => editTransaction(updateTransaction(transaction, fields)), () => showMessage('修改成功'))
     onSaved()
   }
 

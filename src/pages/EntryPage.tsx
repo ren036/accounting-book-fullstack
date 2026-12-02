@@ -1,7 +1,7 @@
 import { TransactionEditorPage } from './TransactionEditorPage'
 import type { EditableTransactionFields, TransactionType } from '../domain/transaction'
 import type { TemplateFields } from '../domain/templates'
-import { confirmBillReminder, saveTransaction } from '../lib/db'
+import { confirmBillReminder, createTransaction } from '../lib/ledgerStore'
 import { showMessage } from '../ui/feedback'
 import { useRef } from 'react'
 import { useAppData } from '../context/AppDataContext'
@@ -24,7 +24,7 @@ export function EntryPage({ viewportHeight, initialType, initialDate, initialPre
     const transaction = { id, ...fields }
     const write = reminder
       ? () => confirmBillReminder(reminder.templateId, reminder.date, transaction)
-      : () => saveTransaction(transaction)
+      : () => createTransaction(transaction)
     await mutateLedger(write, () => {
       pendingId.current = null
       showMessage('保存成功')

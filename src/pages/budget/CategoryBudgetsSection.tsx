@@ -6,7 +6,7 @@ import { summarizeCategoryBudgets, type CategoryBudget } from '../../domain/budg
 import { expenseCategories } from '../../domain/categories'
 import type { Transaction } from '../../domain/transaction'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
-import { deleteCategoryBudget, saveCategoryBudget } from '../../lib/db'
+import { deleteCategoryBudget, saveCategoryBudget } from '../../lib/ledgerStore'
 import { formatMoney, parsePositiveMoney } from '../../lib/money'
 import { SummaryMetric } from '../../ui/display'
 import { confirmAction, showMessage } from '../../ui/feedback'
