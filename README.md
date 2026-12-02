@@ -124,7 +124,45 @@ docker compose --env-file deploy/.env.hsk -p accounting-book-hsk -f compose.prod
 
 执行数据库备份时，将 `ACCOUNTING_ENV_FILE` 设为 `deploy/.env.hsk`，将 `COMPOSE_PROJECT_NAME` 设为 `accounting-book-hsk`，再按照上一节运行备份脚本。
 
-如果更新 Docker 后浏览器仍显示旧版，打开同一域名下的 `/api/app-update`。这个入口会检查并激活新版 Service Worker，再返回记账本。云端版在联网时会优先从服务器加载页面。
+### 7. 发布花生壳新版
+
+每次先把准备发布的代码提交并推送到 GitHub 的 `main` 分支。接着在运行花生壳的 Windows 电脑上选择一种发布方式，保持 Docker Desktop 和花生壳运行。
+
+#### 方式一 · 双击桌面按钮
+
+1. 在 GitHub Desktop 提交并推送时，确认当前分支为 `main`，依次点击 `Commit to main` 和 `Push origin`。
+2. 双击部署电脑桌面上的「发布记账本」快捷方式。它会同步 GitHub 上的提交、构建镜像、备份数据库、更新容器，并核对公网版本。
+3. 等窗口显示「发布成功」。如果显示错误，窗口会给出提示和日志位置。
+
+#### 方式二 · 在 PowerShell 发布
+
+在部署电脑打开 PowerShell。进入项目目录、切到 `main`，确认 `git status` 显示工作区干净，再同步 GitHub 上的提交。下方路径以当前部署电脑为例。
+
+```powershell
+Set-Location 'D:\project\accounting-book-fullstack'
+git switch main
+git status --short --branch
+git pull --ff-only origin main
+```
+
+拉取成功后，用项目里的备份脚本备份数据库。下面的示例使用 Git for Windows 自带的 Bash。
+
+```powershell
+$env:ACCOUNTING_ENV_FILE = 'deploy/.env.hsk'
+$env:COMPOSE_PROJECT_NAME = 'accounting-book-hsk'
+$backupDir = (Join-Path $env:LOCALAPPDATA 'AccountingBook\backups').Replace('\', '/')
+& 'C:\Program Files\Git\bin\bash.exe' deploy/backup.sh $backupDir
+```
+
+备份成功后，构建并启动新版容器。命令完成后，在花生壳网址后加 `/api/v1/health`，确认返回 `{"status":"ok"}`。
+
+```powershell
+docker compose --env-file deploy/.env.hsk -p accounting-book-hsk -f compose.prod.yaml -f compose.hsk.yaml up -d --build --wait
+```
+
+#### 手机上确认更新
+
+发布成功后，手机联网重新打开原来的花生壳 HTTPS 网址或主屏幕上的记账本。看到「发现新版本」时，点「立即刷新」。如果仍显示旧页面，访问同一域名下的 `/api/app-update`，更新入口会激活新版 Service Worker 并返回记账本。
 
 ## 功能
 
@@ -458,6 +496,8 @@ https://accounting-book.pages.dev/
 添加完成后，可以直接点击桌面图标使用，不需要先打开 Safari。
 
 ## 更新代码后手机怎么更新
+
+使用花生壳云端版时，按[发布花生壳新版](#7-发布花生壳新版)先更新部署电脑上的服务，再在手机上重新打开。
 
 如果使用 GitHub + Cloudflare Pages，更新流程是：
 
