@@ -6,6 +6,14 @@
 		Referrer-Policy same-origin
 	}
 
+	# Legacy service workers skip navigation handling under /api/.
+	handle /api/app-update {
+		root * /srv
+		rewrite * /app-update.html
+		header Cache-Control "no-store"
+		file_server
+	}
+
 	@api path /api /api/*
 	handle @api {
 		reverse_proxy api:3000

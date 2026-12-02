@@ -124,6 +124,8 @@ docker compose --env-file deploy/.env.hsk -p accounting-book-hsk -f compose.prod
 
 执行数据库备份时，将 `ACCOUNTING_ENV_FILE` 设为 `deploy/.env.hsk`，将 `COMPOSE_PROJECT_NAME` 设为 `accounting-book-hsk`，再按照上一节运行备份脚本。
 
+如果更新 Docker 后浏览器仍显示旧版，打开同一域名下的 `/api/app-update`。这个入口会检查并激活新版 Service Worker，再返回记账本。云端版在联网时会优先从服务器加载页面。
+
 ## 功能
 
 - 记一笔收入或支出。

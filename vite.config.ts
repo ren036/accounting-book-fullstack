@@ -25,7 +25,20 @@ export default defineConfig(({ mode }) => ({
       disable: mode === 'android',
       registerType: 'prompt',
       includeAssets: ['icon.svg'],
-      workbox: { navigateFallbackDenylist: [/^\/api(?:\/|$)/] },
+      workbox: mode === 'cloud' ? {
+        // Let navigations check the server for a new app shell on every visit.
+        globIgnores: ['**/*.html'],
+        navigateFallback: undefined,
+        runtimeCaching: [{
+          urlPattern: ({ request, sameOrigin, url }) => sameOrigin && request.mode === 'navigate' && !/^\/api(?:\/|$)/.test(url.pathname),
+          handler: 'NetworkFirst',
+          options: {
+            cacheName: 'accounting-book-cloud-pages',
+            cacheableResponse: { statuses: [200] },
+            expiration: { maxEntries: 20, maxAgeSeconds: 7 * 24 * 60 * 60 },
+          },
+        }],
+      } : { navigateFallbackDenylist: [/^\/api(?:\/|$)/] },
       manifest: {
         name: '记账本',
         short_name: '记账本',

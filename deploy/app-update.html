@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>更新记账本</title>
+  </head>
+  <body>
+    <main>
+      <h1>更新记账本</h1>
+      <p id="status" role="status">正在重新加载最新版本…</p>
+      <a href="/">返回记账本</a>
+    </main>
+    <script>
+      async function activateUpdate(registration) {
+        await registration.update();
+        const worker = registration.installing ?? registration.waiting;
+        if (!worker) return;
+
+        await new Promise((resolve, reject) => {
+          const timeout = window.setTimeout(() => finish(new Error('Update timed out')), 20_000);
+
+          function finish(error) {
+            window.clearTimeout(timeout);
+            worker.removeEventListener('statechange', checkState);
+            if (error) reject(error);
+            else resolve();
+          }
+
+          function checkState() {
+            if (worker.state === 'installed') worker.postMessage({ type: 'SKIP_WAITING' });
+            if (worker.state === 'activated') finish();
+            if (worker.state === 'redundant') finish(new Error('Update was replaced'));
+          }
+
+          worker.addEventListener('statechange', checkState);
+          checkState();
+        });
+      }
+
+      async function updateApp() {
+        const registration = await navigator.serviceWorker?.getRegistration('/');
+        if (registration) {
+          try {
+            await activateUpdate(registration);
+          } catch {
+            await registration.unregister();
+          }
+        }
+        window.location.replace('/');
+      }
+
+      updateApp().catch(() => {
+        document.getElementById('status').textContent = '暂时无法更新。请关闭此站点的标签页后重新打开。';
+      });
+    </script>
+  </body>
+</html>

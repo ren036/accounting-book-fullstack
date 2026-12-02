@@ -35,3 +35,4 @@ RUN npm run build:cloud
 FROM caddy:2-alpine AS web
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=web-build /app/dist /srv
+COPY deploy/app-update.html /srv/app-update.html
